@@ -50,7 +50,7 @@ record SpawnSettings(
                 plugin.getConfig().getBoolean(safePath + "avoid-fire", true),
                 plugin.getConfig().getBoolean(safePath + "avoid-damaging-blocks", true),
                 plugin.getConfig().getBoolean(safePath + "avoid-leaves", false),
-                safe.getBoolean("require-sky-access", false),
+                plugin.getConfig().getBoolean(safePath + "require-sky-access", false),
                 plugin.getConfig().getBoolean(path + "randomize-yaw", true),
                 plugin.getConfig().getStringList(safePath + "blocked-biomes").stream().map(String::toUpperCase).toList(),
                 plugin.getConfig().getStringList(safePath + "blocked-blocks").stream().map(String::toUpperCase).toList()
