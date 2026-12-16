@@ -1,18 +1,48 @@
-# Only worlds listed here are affected. Worlds not enabled here are untouched.
-# This allows lobby, hub, minigame, and other spawn plugins to keep control.
+# Stop Spawn Kills - per-world configuration
+# Worlds not listed or with enabled: false are never touched.
+# Keep lobby/hub worlds disabled so other plugins retain control.
 
 worlds:
   world:
     enabled: true
+
+    # Horizontal search origin. Useful for worlds whose playable area is not centered at 0, 0.
+    center:
+      x: 0
+      z: 0
+
+    # Candidate distribution. CIRCLE samples uniformly by area in a ring.
+    # SQUARE samples a square with max-radius as its half-width.
+    shape: CIRCLE
     min-radius: 1000
     max-radius: 10000
-    shape: CIRCLE # CIRCLE or SQUARE
+
+    # Keep players away from the vanilla world spawn, independently of the search center.
+    min-distance-from-world-spawn: 0
+
+    # Each first entry is randomized once per player and world.
+    randomize-yaw: true
+
     safe-location:
-      max-attempts: 80
+      max-attempts: 120
+      min-y: -64
+      max-y: 320
       avoid-water: true
       avoid-lava: true
       avoid-fire: true
       avoid-damaging-blocks: true
+      avoid-leaves: false
+      require-sky-access: false
+
+      # Bukkit Material and Biome names. Entries are case-insensitive.
+      # Example blocked-blocks: [BEDROCK, BARRIER, POWDER_SNOW]
+      blocked-blocks: []
+      # Example blocked-biomes: [OCEAN, DEEP_OCEAN, DEEP_DARK]
+      blocked-biomes: []
+
+# Delay the first-entry check so lobby/world-management plugins can finish their
+# immediate join or world-change teleports first.
+teleport-delay-ticks: 2
 
 messages:
   prefix: '&8[&6SSK&8] &r'
