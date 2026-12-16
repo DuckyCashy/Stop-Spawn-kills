@@ -22,7 +22,7 @@ final class RandomSpawnService {
     }
 
     void findSafeLocation(World world, Consumer<Location> callback) {
-        SpawnSettings settings = SpawnSettings.load(plugin, world.getName());
+        SpawnSettings settings = SpawnSettings.load(plugin, world);
         plugin.getServer().getGlobalRegionScheduler().execute(plugin, () -> {
             Location spawn = world.getSpawnLocation();
             WorldBorder border = world.getWorldBorder();
