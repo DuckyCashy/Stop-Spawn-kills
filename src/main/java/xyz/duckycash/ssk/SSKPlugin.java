@@ -56,28 +56,36 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
 
     private void scheduleFirstEntryCheck(Player player, World expectedWorld) {
         long delay = Math.max(1L, Math.min(200L, getConfig().getLong("teleport-delay-ticks", 2L)));
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (!player.isOnline() || !player.getWorld().equals(expectedWorld)) return;
-                if (!isWorldEnabled(expectedWorld)) return;
-                if (store.hasVisited(player.getUniqueId(), expectedWorld.getUID())) return;
-                attemptFirstSpawn(player, expectedWorld);
-            }
-        }.runTaskLater(this, delay);
+        player.getScheduler().runDelayed(this, task -> {
+            if (!player.isOnline() || !player.getWorld().equals(expectedWorld)) return;
+            if (!isWorldEnabled(expectedWorld)) return;
+            if (store.hasVisited(player.getUniqueId(), expectedWorld.getUID())) return;
+            attemptFirstSpawn(player, expectedWorld);
+        }, () -> { }, delay);
     }
 
     private void attemptFirstSpawn(Player player, World world) {
-        Location destination = spawnService.findSafeLocation(world);
-        if (destination == null) {
-            player.sendMessage(message("no-safe-location", world));
-            getLogger().warning("No safe random spawn found for " + player.getName() + " in world " + world.getName());
-            return;
-        }
-        if (player.teleport(destination)) {
-            store.markVisited(player.getUniqueId(), world.getUID());
-            player.sendMessage(message("randomized", world));
-        }
+        spawnService.findSafeLocation(world, destination ->
+                player.getScheduler().run(this, task -> {
+                    if (!player.isOnline() || !player.getWorld().equals(world)) return;
+                    if (destination == null) {
+                        player.sendMessage(message("no-safe-location", world));
+                        getLogger().warning("No safe random spawn found for " + player.getName() + " in world " + world.getName());
+                        return;
+                    }
+
+                    player.teleportAsync(destination).whenComplete((success, failure) ->
+                            player.getScheduler().run(this, completed -> {
+                                if (failure != null || !Boolean.TRUE.equals(success)) {
+                                    if (failure != null) {
+                                        getLogger().warning("Random spawn teleport failed for " + player.getName() + ": " + failure.getMessage());
+                                    }
+                                    return;
+                                }
+                                store.markVisited(player.getUniqueId(), world.getUID());
+                                player.sendMessage(message("randomized", world));
+                            }, () -> { }));
+                }, () -> { }));
     }
 
     boolean isWorldEnabled(World world) {
@@ -178,16 +186,25 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "Random spawning is not enabled in " + target.getWorld().getName() + ". Use /ssk setworld there first.");
                     return true;
                 }
-                Location destination = spawnService.findSafeLocation(target.getWorld());
-                if (destination == null) {
-                    sender.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
-                    return true;
-                }
-                if (!target.teleport(destination)) {
-                    sender.sendMessage(ChatColor.RED + "The test teleport was cancelled by another plugin.");
-                    return true;
-                }
-                sender.sendMessage(ChatColor.GREEN + "Test spawn sent to " + target.getName() + ". First-entry history was not changed.");
+                World targetWorld = target.getWorld();
+                spawnService.findSafeLocation(targetWorld, destination ->
+                        target.getScheduler().run(this, task -> {
+                            if (!target.isOnline() || !target.getWorld().equals(targetWorld)) return;
+                            if (destination == null) {
+                                if (sender instanceof Player) sender.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
+                                else getLogger().warning("No safe location found for test spawn in " + targetWorld.getName());
+                                return;
+                            }
+                            target.teleportAsync(destination).whenComplete((success, failure) ->
+                                    target.getScheduler().run(this, completed -> {
+                                        if (failure != null || !Boolean.TRUE.equals(success)) {
+                                            target.sendMessage(ChatColor.RED + "The test teleport failed or was cancelled.");
+                                            return;
+                                        }
+                                        target.sendMessage(ChatColor.GREEN + "Test spawn completed. First-entry history was not changed.");
+                                        if (!(sender instanceof Player)) getLogger().info("Test spawn completed for " + target.getName() + ".");
+                                    }, () -> { }));
+                        }, () -> { }));
             }
             case "reset" -> {
                 if (args.length < 2) {
