@@ -21,21 +21,21 @@ final class PlayerWorldStore {
         this.data = YamlConfiguration.loadConfiguration(file);
     }
 
-    boolean hasVisited(UUID playerId, UUID worldId) {
+    synchronized boolean hasVisited(UUID playerId, UUID worldId) {
         return data.getBoolean("players." + playerId + "." + worldId, false);
     }
 
-    void markVisited(UUID playerId, UUID worldId) {
+    synchronized void markVisited(UUID playerId, UUID worldId) {
         data.set("players." + playerId + "." + worldId, true);
         save();
     }
 
-    void resetVisited(UUID playerId, UUID worldId) {
+    synchronized void resetVisited(UUID playerId, UUID worldId) {
         data.set("players." + playerId + "." + worldId, null);
         save();
     }
 
-    void save() {
+    synchronized void save() {
         try {
             data.save(file);
         } catch (IOException exception) {
