@@ -1,5 +1,6 @@
 package xyz.duckycash.ssk;
 
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -26,7 +27,8 @@ record SpawnSettings(
         List<String> blockedBiomes,
         List<String> blockedBlocks
 ) {
-    static synchronized SpawnSettings load(JavaPlugin plugin, String worldName) {
+    static synchronized SpawnSettings load(JavaPlugin plugin, World world) {
+        String worldName = world.getName();
         String path = "worlds." + worldName + ".";
         ConfigurationSection safe = plugin.getConfig().getConfigurationSection(path + "safe-location");
         if (safe == null) safe = plugin.getConfig().createSection(path + "safe-location");
@@ -42,8 +44,8 @@ record SpawnSettings(
                 centerZ,
                 SpawnShape.from(plugin.getConfig().getString(path + "shape", "CIRCLE")),
                 Math.max(1, Math.min(5000, safe.getInt("max-attempts", 120))),
-                safe.getInt("min-y", plugin.getServer().getWorld(worldName) == null ? -64 : plugin.getServer().getWorld(worldName).getMinHeight()),
-                safe.getInt("max-y", plugin.getServer().getWorld(worldName) == null ? 320 : plugin.getServer().getWorld(worldName).getMaxHeight() - 1),
+                safe.getInt("min-y", world.getMinHeight()),
+                safe.getInt("max-y", world.getMaxHeight() - 1),
                 Math.max(0, plugin.getConfig().getInt(path + "min-distance-from-world-spawn", 0)),
                 safe.getBoolean("avoid-water", true),
                 safe.getBoolean("avoid-lava", true),
