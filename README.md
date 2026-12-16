@@ -22,6 +22,7 @@ Stop Spawn Kills (SSK) assigns players a configurable, random surface location t
 - Configurable join/world-change processing delay.
 - Per-world message overrides.
 - Persistent UUID-based history and an admin reset command.
+- Startup/reload configuration validation warns about invalid materials, biomes, radius ranges, and Y limits.
 - Explicit world allow-list keeps lobbies and hubs untouched by default.
 
 ## Requirements
