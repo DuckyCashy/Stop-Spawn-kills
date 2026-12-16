@@ -31,13 +31,15 @@ record SpawnSettings(
         ConfigurationSection safe = plugin.getConfig().getConfigurationSection(path + "safe-location");
         if (safe == null) safe = plugin.getConfig().createSection(path + "safe-location");
 
-        int minRadius = Math.max(0, plugin.getConfig().getInt(path + "min-radius", 1000));
-        int maxRadius = Math.max(minRadius, plugin.getConfig().getInt(path + "max-radius", 10000));
+        int minRadius = Math.max(0, Math.min(29_999_984, plugin.getConfig().getInt(path + "min-radius", 1000)));
+        int maxRadius = Math.max(minRadius, Math.min(29_999_984, plugin.getConfig().getInt(path + "max-radius", 10000)));
+        int centerX = Math.max(-29_999_984, Math.min(29_999_984, plugin.getConfig().getInt(path + "center.x", 0)));
+        int centerZ = Math.max(-29_999_984, Math.min(29_999_984, plugin.getConfig().getInt(path + "center.z", 0)));
         return new SpawnSettings(
                 minRadius,
                 maxRadius,
-                plugin.getConfig().getInt(path + "center.x", 0),
-                plugin.getConfig().getInt(path + "center.z", 0),
+                centerX,
+                centerZ,
                 SpawnShape.from(plugin.getConfig().getString(path + "shape", "CIRCLE")),
                 Math.max(1, Math.min(5000, safe.getInt("max-attempts", 120))),
                 safe.getInt("min-y", plugin.getServer().getWorld(worldName) == null ? -64 : plugin.getServer().getWorld(worldName).getMinHeight()),
