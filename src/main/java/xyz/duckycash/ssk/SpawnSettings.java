@@ -26,7 +26,7 @@ record SpawnSettings(
         List<String> blockedBiomes,
         List<String> blockedBlocks
 ) {
-    static SpawnSettings load(JavaPlugin plugin, String worldName) {
+    static synchronized SpawnSettings load(JavaPlugin plugin, String worldName) {
         String path = "worlds." + worldName + ".";
         ConfigurationSection safe = plugin.getConfig().getConfigurationSection(path + "safe-location");
         if (safe == null) safe = plugin.getConfig().createSection(path + "safe-location");
