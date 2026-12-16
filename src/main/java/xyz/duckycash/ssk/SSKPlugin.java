@@ -33,7 +33,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         getServer().getPluginManager().registerEvents(this, this);
         Objects.requireNonNull(getCommand("ssk"), "Command 'ssk' is missing from plugin.yml").setExecutor(this);
         getCommand("ssk").setTabCompleter(this);
-        getLogger().info("Stop Spawn Kills 1.0.0 enabled.");
+        getLogger().info("Stop Spawn Kills " + getDescription().getVersion() + " enabled.");
     }
 
     @Override
@@ -54,6 +54,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
     }
 
     private void scheduleFirstEntryCheck(Player player, World expectedWorld) {
+        long delay = Math.max(1L, Math.min(200L, getConfig().getLong("teleport-delay-ticks", 2L)));
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -62,19 +63,19 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                 if (store.hasVisited(player.getUniqueId(), expectedWorld.getUID())) return;
                 attemptFirstSpawn(player, expectedWorld);
             }
-        }.runTaskLater(this, 1L);
+        }.runTaskLater(this, delay);
     }
 
     private void attemptFirstSpawn(Player player, World world) {
         Location destination = spawnService.findSafeLocation(world);
         if (destination == null) {
-            player.sendMessage(message("no-safe-location"));
+            player.sendMessage(message("no-safe-location", world));
             getLogger().warning("No safe random spawn found for " + player.getName() + " in world " + world.getName());
             return;
         }
         if (player.teleport(destination)) {
             store.markVisited(player.getUniqueId(), world.getUID());
-            player.sendMessage(message("randomized"));
+            player.sendMessage(message("randomized", world));
         }
     }
 
@@ -82,9 +83,12 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         return getConfig().getBoolean("worlds." + world.getName() + ".enabled", false);
     }
 
-    private String message(String key) {
+    private String message(String key, World world) {
+        String worldMessage = getConfig().getString("worlds." + world.getName() + ".messages." + key);
         String prefix = getConfig().getString("messages.prefix", "&8[&6SSK&8] &r");
-        String body = getConfig().getString("messages." + key, "");
+        String body = worldMessage != null
+                ? worldMessage
+                : getConfig().getString("messages." + key, "");
         return ChatColor.translateAlternateColorCodes('&', prefix + body);
     }
 
@@ -100,6 +104,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
             sender.sendMessage(ChatColor.YELLOW + "/ssk info " + ChatColor.GRAY + "- Show current world settings");
             sender.sendMessage(ChatColor.YELLOW + "/ssk test [player] " + ChatColor.GRAY + "- Test a random spawn");
             sender.sendMessage(ChatColor.YELLOW + "/ssk setworld " + ChatColor.GRAY + "- Enable random spawning in this world");
+            sender.sendMessage(ChatColor.YELLOW + "/ssk reset <player> [world] " + ChatColor.GRAY + "- Reset first-entry history");
             return true;
         }
 
@@ -114,11 +119,14 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     return true;
                 }
                 World world = player.getWorld();
-                String path = "worlds." + world.getName() + ".";
+                SpawnSettings settings = SpawnSettings.load(this, world.getName());
                 sender.sendMessage(ChatColor.GOLD + "SSK settings for " + world.getName());
-                sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + getConfig().getBoolean(path + "enabled", false));
-                sender.sendMessage(ChatColor.GRAY + "Radius: " + ChatColor.WHITE + getConfig().getInt(path + "min-radius", 0) + " - " + getConfig().getInt(path + "max-radius", 0));
-                sender.sendMessage(ChatColor.GRAY + "Shape: " + ChatColor.WHITE + getConfig().getString(path + "shape", "CIRCLE"));
+                sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + isWorldEnabled(world));
+                sender.sendMessage(ChatColor.GRAY + "Shape: " + ChatColor.WHITE + settings.shape());
+                sender.sendMessage(ChatColor.GRAY + "Center: " + ChatColor.WHITE + settings.centerX() + ", " + settings.centerZ());
+                sender.sendMessage(ChatColor.GRAY + "Radius: " + ChatColor.WHITE + settings.minRadius() + " - " + settings.maxRadius());
+                sender.sendMessage(ChatColor.GRAY + "Attempts: " + ChatColor.WHITE + settings.maxAttempts());
+                sender.sendMessage(ChatColor.GRAY + "Y range: " + ChatColor.WHITE + settings.minY() + " - " + settings.maxY());
             }
             case "setworld" -> {
                 if (!(sender instanceof Player player)) {
@@ -127,14 +135,24 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                 }
                 String path = "worlds." + player.getWorld().getName() + ".";
                 if (getConfig().getConfigurationSection(path) == null) {
+                    getConfig().set(path + "center.x", 0);
+                    getConfig().set(path + "center.z", 0);
                     getConfig().set(path + "min-radius", 1000);
                     getConfig().set(path + "max-radius", 10000);
                     getConfig().set(path + "shape", "CIRCLE");
-                    getConfig().set(path + "safe-location.max-attempts", 80);
+                    getConfig().set(path + "randomize-yaw", true);
+                    getConfig().set(path + "min-distance-from-world-spawn", 0);
+                    getConfig().set(path + "safe-location.max-attempts", 120);
+                    getConfig().set(path + "safe-location.min-y", player.getWorld().getMinHeight());
+                    getConfig().set(path + "safe-location.max-y", player.getWorld().getMaxHeight() - 1);
                     getConfig().set(path + "safe-location.avoid-water", true);
                     getConfig().set(path + "safe-location.avoid-lava", true);
                     getConfig().set(path + "safe-location.avoid-fire", true);
                     getConfig().set(path + "safe-location.avoid-damaging-blocks", true);
+                    getConfig().set(path + "safe-location.avoid-leaves", false);
+                    getConfig().set(path + "safe-location.require-sky-access", false);
+                    getConfig().set(path + "safe-location.blocked-blocks", List.of());
+                    getConfig().set(path + "safe-location.blocked-biomes", List.of());
                 }
                 getConfig().set(path + "enabled", true);
                 saveConfig();
@@ -163,8 +181,33 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
                     return true;
                 }
-                target.teleport(destination);
+                if (!target.teleport(destination)) {
+                    sender.sendMessage(ChatColor.RED + "The test teleport was cancelled by another plugin.");
+                    return true;
+                }
                 sender.sendMessage(ChatColor.GREEN + "Test spawn sent to " + target.getName() + ". First-entry history was not changed.");
+            }
+            case "reset" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(ChatColor.RED + "Usage: /ssk reset <player> [world]");
+                    return true;
+                }
+                Player target = getServer().getPlayerExact(args[1]);
+                if (target == null) {
+                    sender.sendMessage(ChatColor.RED + "That player must be online to reset their history.");
+                    return true;
+                }
+                World world = target.getWorld();
+                if (args.length >= 3) {
+                    World requested = getServer().getWorld(args[2]);
+                    if (requested == null) {
+                        sender.sendMessage(ChatColor.RED + "Unknown world: " + args[2]);
+                        return true;
+                    }
+                    world = requested;
+                }
+                store.resetVisited(target.getUniqueId(), world.getUID());
+                sender.sendMessage(ChatColor.GREEN + "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".");
             }
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ssk for help.");
         }
@@ -174,14 +217,18 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("reload", "info", "test", "setworld").stream()
+            return List.of("reload", "info", "test", "setworld", "reset").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("test")) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("test") || args[0].equalsIgnoreCase("reset"))) {
             List<String> names = new ArrayList<>();
             getServer().getOnlinePlayers().forEach(player -> names.add(player.getName()));
             return names.stream().filter(name -> name.toLowerCase(Locale.ROOT)
                     .startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("reset")) {
+            return getServer().getWorlds().stream().map(World::getName)
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
         return List.of();
     }
