@@ -58,46 +58,43 @@ final class RandomSpawnService {
         }
 
         private void next() {
-            if (attempts++ >= settings.maxAttempts()) {
-                callback.accept(null);
-                return;
-            }
-
             int x;
             int z;
-            if (settings.shape() == SpawnShape.SQUARE) {
-                x = settings.centerX() + random.nextInt(-settings.maxRadius(), settings.maxRadius() + 1);
-                z = settings.centerZ() + random.nextInt(-settings.maxRadius(), settings.maxRadius() + 1);
-                if (Math.hypot(x - settings.centerX(), z - settings.centerZ()) < settings.minRadius()) {
-                    next();
+            while (true) {
+                if (attempts++ >= settings.maxAttempts()) {
+                    callback.accept(null);
                     return;
                 }
-            } else {
-                double angle = random.nextDouble(0.0, Math.PI * 2.0);
-                double radius = Math.sqrt(random.nextDouble(
-                        (double) settings.minRadius() * settings.minRadius(),
-                        (double) settings.maxRadius() * settings.maxRadius() + 1.0));
-                x = settings.centerX() + (int) Math.round(Math.cos(angle) * radius);
-                z = settings.centerZ() + (int) Math.round(Math.sin(angle) * radius);
-            }
 
-            double halfBorder = borderSize / 2.0;
-            double blockCenterX = x + 0.5;
-            double blockCenterZ = z + 0.5;
-            if (blockCenterX < borderCenterX - halfBorder || blockCenterX > borderCenterX + halfBorder
-                    || blockCenterZ < borderCenterZ - halfBorder || blockCenterZ > borderCenterZ + halfBorder) {
-                next();
-                return;
-            }
+                if (settings.shape() == SpawnShape.SQUARE) {
+                    x = settings.centerX() + random.nextInt(-settings.maxRadius(), settings.maxRadius() + 1);
+                    z = settings.centerZ() + random.nextInt(-settings.maxRadius(), settings.maxRadius() + 1);
+                    if (Math.hypot(x - settings.centerX(), z - settings.centerZ()) < settings.minRadius()) continue;
+                } else {
+                    double angle = random.nextDouble(0.0, Math.PI * 2.0);
+                    double radius = Math.sqrt(random.nextDouble(
+                            (double) settings.minRadius() * settings.minRadius(),
+                            (double) settings.maxRadius() * settings.maxRadius() + 1.0));
+                    x = settings.centerX() + (int) Math.round(Math.cos(angle) * radius);
+                    z = settings.centerZ() + (int) Math.round(Math.sin(angle) * radius);
+                }
 
-            if (settings.minSpawnDistance() > 0
-                    && Math.hypot(x - spawnX, z - spawnZ) < settings.minSpawnDistance()) {
-                next();
-                return;
+                double halfBorder = borderSize / 2.0;
+                double blockCenterX = x + 0.5;
+                double blockCenterZ = z + 0.5;
+                if (blockCenterX < borderCenterX - halfBorder || blockCenterX > borderCenterX + halfBorder
+                        || blockCenterZ < borderCenterZ - halfBorder || blockCenterZ > borderCenterZ + halfBorder) continue;
+
+                if (settings.minSpawnDistance() > 0
+                        && Math.hypot(x - spawnX, z - spawnZ) < settings.minSpawnDistance()) continue;
+
+                break;
             }
 
             Location candidate = new Location(world, x + 0.5, world.getMinHeight(), z + 0.5);
-            plugin.getServer().getRegionScheduler().execute(plugin, candidate, () -> inspect(x, z));
+            int candidateX = x;
+            int candidateZ = z;
+            plugin.getServer().getRegionScheduler().execute(plugin, candidate, () -> inspect(candidateX, candidateZ));
         }
 
         private void inspect(int x, int z) {
