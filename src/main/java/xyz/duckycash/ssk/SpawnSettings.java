@@ -1,7 +1,6 @@
 package xyz.duckycash.ssk;
 
 import org.bukkit.World;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
@@ -27,11 +26,10 @@ record SpawnSettings(
         List<String> blockedBiomes,
         List<String> blockedBlocks
 ) {
-    static synchronized SpawnSettings load(JavaPlugin plugin, World world) {
+    static SpawnSettings load(JavaPlugin plugin, World world) {
         String worldName = world.getName();
         String path = "worlds." + worldName + ".";
-        ConfigurationSection safe = plugin.getConfig().getConfigurationSection(path + "safe-location");
-        if (safe == null) safe = plugin.getConfig().createSection(path + "safe-location");
+        String safePath = path + "safe-location.";
 
         int minRadius = Math.max(0, Math.min(29_999_984, plugin.getConfig().getInt(path + "min-radius", 1000)));
         int maxRadius = Math.max(minRadius, Math.min(29_999_984, plugin.getConfig().getInt(path + "max-radius", 10000)));
@@ -43,19 +41,19 @@ record SpawnSettings(
                 centerX,
                 centerZ,
                 SpawnShape.from(plugin.getConfig().getString(path + "shape", "CIRCLE")),
-                Math.max(1, Math.min(5000, safe.getInt("max-attempts", 120))),
-                safe.getInt("min-y", world.getMinHeight()),
-                safe.getInt("max-y", world.getMaxHeight() - 1),
+                Math.max(1, Math.min(5000, plugin.getConfig().getInt(safePath + "max-attempts", 120))),
+                plugin.getConfig().getInt(safePath + "min-y", world.getMinHeight()),
+                plugin.getConfig().getInt(safePath + "max-y", world.getMaxHeight() - 1),
                 Math.max(0, plugin.getConfig().getInt(path + "min-distance-from-world-spawn", 0)),
-                safe.getBoolean("avoid-water", true),
-                safe.getBoolean("avoid-lava", true),
-                safe.getBoolean("avoid-fire", true),
-                safe.getBoolean("avoid-damaging-blocks", true),
-                safe.getBoolean("avoid-leaves", false),
+                plugin.getConfig().getBoolean(safePath + "avoid-water", true),
+                plugin.getConfig().getBoolean(safePath + "avoid-lava", true),
+                plugin.getConfig().getBoolean(safePath + "avoid-fire", true),
+                plugin.getConfig().getBoolean(safePath + "avoid-damaging-blocks", true),
+                plugin.getConfig().getBoolean(safePath + "avoid-leaves", false),
                 safe.getBoolean("require-sky-access", false),
                 plugin.getConfig().getBoolean(path + "randomize-yaw", true),
-                safe.getStringList("blocked-biomes").stream().map(String::toUpperCase).toList(),
-                safe.getStringList("blocked-blocks").stream().map(String::toUpperCase).toList()
+                plugin.getConfig().getStringList(safePath + "blocked-biomes").stream().map(String::toUpperCase).toList(),
+                plugin.getConfig().getStringList(safePath + "blocked-blocks").stream().map(String::toUpperCase).toList()
         );
     }
 }
