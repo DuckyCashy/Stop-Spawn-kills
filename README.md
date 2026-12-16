@@ -32,8 +32,8 @@ Stop Spawn Kills (SSK) assigns players a configurable, random surface location t
 
 ## Installation
 
-1. Build using `gradle build`.
-2. Place `build/libs/StopSpawnKills-1.0.0.jar` in the server's `plugins` directory.
+1. On Windows, double-click `build.bat` or run `./gradlew.bat clean build` in PowerShell. On Linux/macOS, run `./gradlew clean build`.
+2. Place `build/libs/StopSpawnKills-1.0.0.jar` in the backend server's `plugins` directory.
 3. Start the server once.
 4. Edit `plugins/StopSpawnKills/config.yml`.
 5. Restart or run `/ssk reload`.
