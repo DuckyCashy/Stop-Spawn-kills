@@ -41,7 +41,6 @@ final class RandomSpawnService {
         private final double borderCenterZ;
         private final double borderSize;
         private final Consumer<Location> callback;
-        private final ThreadLocalRandom random = ThreadLocalRandom.current();
         private int attempts;
 
         private Search(World world, SpawnSettings settings, int spawnX, int spawnZ,
@@ -58,6 +57,7 @@ final class RandomSpawnService {
         }
 
         private void next() {
+            ThreadLocalRandom random = ThreadLocalRandom.current();
             int x;
             int z;
             while (true) {
@@ -98,6 +98,7 @@ final class RandomSpawnService {
         }
 
         private void inspect(int x, int z) {
+            ThreadLocalRandom random = ThreadLocalRandom.current();
             Block floor = world.getHighestBlockAt(x, z);
             if (!validator.isSafe(world, floor, settings)) {
                 next();
