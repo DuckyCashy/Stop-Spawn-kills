@@ -13,7 +13,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -86,6 +85,14 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                                 player.sendMessage(message("randomized", world));
                             }, () -> { }));
                 }, () -> { }));
+    }
+
+    private void sendCommandMessage(CommandSender sender, String message) {
+        if (sender instanceof Player player) {
+            player.getScheduler().run(this, task -> player.sendMessage(message), () -> { });
+        } else {
+            sender.sendMessage(message);
+        }
     }
 
     boolean isWorldEnabled(World world) {
@@ -221,13 +228,12 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                 target.getScheduler().run(this, task -> {
                     World world = requestedWorldName == null ? target.getWorld() : getServer().getWorld(requestedWorldName);
                     if (world == null) {
-                        sender.sendMessage(ChatColor.RED + "Unknown world: " + requestedWorldName);
+                        sendCommandMessage(sender, ChatColor.RED + "Unknown world: " + requestedWorldName);
                         return;
                     }
                     store.resetVisited(target.getUniqueId(), world.getUID());
                     String result = "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".";
-                    if (sender instanceof Player) sender.sendMessage(ChatColor.GREEN + result);
-                    else getLogger().info(result);
+                    sendCommandMessage(sender, ChatColor.GREEN + result);
                 }, () -> { });
             }
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ssk for help.");
