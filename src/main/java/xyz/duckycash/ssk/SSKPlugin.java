@@ -125,11 +125,11 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         }
 
         switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "reload" -> {
+            case "reload" -> getServer().getGlobalRegionScheduler().execute(this, () -> {
                 reloadConfig();
                 new WorldConfigValidator(this).validate();
-                sender.sendMessage(ChatColor.GREEN + "Stop Spawn Kills configuration reloaded.");
-            }
+                sendCommandMessage(sender, ChatColor.GREEN + "Stop Spawn Kills configuration reloaded.");
+            });
             case "info" -> {
                 if (!(sender instanceof Player player)) {
                     sender.sendMessage(ChatColor.RED + "Run this command in-game to inspect a world.");
@@ -150,30 +150,36 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "Run this command in-game while standing in the target world.");
                     return true;
                 }
-                String path = "worlds." + player.getWorld().getName() + ".";
-                if (getConfig().getConfigurationSection(path) == null) {
-                    getConfig().set(path + "center.x", 0);
-                    getConfig().set(path + "center.z", 0);
-                    getConfig().set(path + "min-radius", 1000);
-                    getConfig().set(path + "max-radius", 10000);
-                    getConfig().set(path + "shape", "CIRCLE");
-                    getConfig().set(path + "randomize-yaw", true);
-                    getConfig().set(path + "min-distance-from-world-spawn", 0);
-                    getConfig().set(path + "safe-location.max-attempts", 120);
-                    getConfig().set(path + "safe-location.min-y", player.getWorld().getMinHeight());
-                    getConfig().set(path + "safe-location.max-y", player.getWorld().getMaxHeight() - 1);
-                    getConfig().set(path + "safe-location.avoid-water", true);
-                    getConfig().set(path + "safe-location.avoid-lava", true);
-                    getConfig().set(path + "safe-location.avoid-fire", true);
-                    getConfig().set(path + "safe-location.avoid-damaging-blocks", true);
-                    getConfig().set(path + "safe-location.avoid-leaves", false);
-                    getConfig().set(path + "safe-location.require-sky-access", false);
-                    getConfig().set(path + "safe-location.blocked-blocks", List.of());
-                    getConfig().set(path + "safe-location.blocked-biomes", List.of());
-                }
-                getConfig().set(path + "enabled", true);
-                saveConfig();
-                sender.sendMessage(ChatColor.GREEN + "Random first spawns enabled for world " + player.getWorld().getName() + ".");
+                World targetWorld = player.getWorld();
+                String worldName = targetWorld.getName();
+                int minHeight = targetWorld.getMinHeight();
+                int maxHeight = targetWorld.getMaxHeight();
+                getServer().getGlobalRegionScheduler().execute(this, () -> {
+                    String path = "worlds." + worldName + ".";
+                    if (getConfig().getConfigurationSection(path) == null) {
+                        getConfig().set(path + "center.x", 0);
+                        getConfig().set(path + "center.z", 0);
+                        getConfig().set(path + "min-radius", 1000);
+                        getConfig().set(path + "max-radius", 10000);
+                        getConfig().set(path + "shape", "CIRCLE");
+                        getConfig().set(path + "randomize-yaw", true);
+                        getConfig().set(path + "min-distance-from-world-spawn", 0);
+                        getConfig().set(path + "safe-location.max-attempts", 120);
+                        getConfig().set(path + "safe-location.min-y", minHeight);
+                        getConfig().set(path + "safe-location.max-y", maxHeight - 1);
+                        getConfig().set(path + "safe-location.avoid-water", true);
+                        getConfig().set(path + "safe-location.avoid-lava", true);
+                        getConfig().set(path + "safe-location.avoid-fire", true);
+                        getConfig().set(path + "safe-location.avoid-damaging-blocks", true);
+                        getConfig().set(path + "safe-location.avoid-leaves", false);
+                        getConfig().set(path + "safe-location.require-sky-access", false);
+                        getConfig().set(path + "safe-location.blocked-blocks", List.of());
+                        getConfig().set(path + "safe-location.blocked-biomes", List.of());
+                    }
+                    getConfig().set(path + "enabled", true);
+                    saveConfig();
+                    sendCommandMessage(sender, ChatColor.GREEN + "Random first spawns enabled for world " + worldName + ".");
+                });
             }
             case "test" -> {
                 Player target;
