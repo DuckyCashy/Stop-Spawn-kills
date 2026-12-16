@@ -217,17 +217,18 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "That player must be online to reset their history.");
                     return true;
                 }
-                World world = target.getWorld();
-                if (args.length >= 3) {
-                    World requested = getServer().getWorld(args[2]);
-                    if (requested == null) {
-                        sender.sendMessage(ChatColor.RED + "Unknown world: " + args[2]);
-                        return true;
+                String requestedWorldName = args.length >= 3 ? args[2] : null;
+                target.getScheduler().run(this, task -> {
+                    World world = requestedWorldName == null ? target.getWorld() : getServer().getWorld(requestedWorldName);
+                    if (world == null) {
+                        sender.sendMessage(ChatColor.RED + "Unknown world: " + requestedWorldName);
+                        return;
                     }
-                    world = requested;
-                }
-                store.resetVisited(target.getUniqueId(), world.getUID());
-                sender.sendMessage(ChatColor.GREEN + "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".");
+                    store.resetVisited(target.getUniqueId(), world.getUID());
+                    String result = "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".";
+                    if (sender instanceof Player) sender.sendMessage(ChatColor.GREEN + result);
+                    else getLogger().info(result);
+                }, () -> { });
             }
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ssk for help.");
         }
