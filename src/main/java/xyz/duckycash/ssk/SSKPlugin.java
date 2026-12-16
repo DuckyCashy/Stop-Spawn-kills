@@ -13,7 +13,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -56,27 +55,43 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
 
     private void scheduleFirstEntryCheck(Player player, World expectedWorld) {
         long delay = Math.max(1L, Math.min(200L, getConfig().getLong("teleport-delay-ticks", 2L)));
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                if (!player.isOnline() || !player.getWorld().equals(expectedWorld)) return;
-                if (!isWorldEnabled(expectedWorld)) return;
-                if (store.hasVisited(player.getUniqueId(), expectedWorld.getUID())) return;
-                attemptFirstSpawn(player, expectedWorld);
-            }
-        }.runTaskLater(this, delay);
+        player.getScheduler().runDelayed(this, task -> {
+            if (!player.isOnline() || !player.getWorld().equals(expectedWorld)) return;
+            if (!isWorldEnabled(expectedWorld)) return;
+            if (store.hasVisited(player.getUniqueId(), expectedWorld.getUID())) return;
+            attemptFirstSpawn(player, expectedWorld);
+        }, () -> { }, delay);
     }
 
     private void attemptFirstSpawn(Player player, World world) {
-        Location destination = spawnService.findSafeLocation(world);
-        if (destination == null) {
-            player.sendMessage(message("no-safe-location", world));
-            getLogger().warning("No safe random spawn found for " + player.getName() + " in world " + world.getName());
-            return;
-        }
-        if (player.teleport(destination)) {
-            store.markVisited(player.getUniqueId(), world.getUID());
-            player.sendMessage(message("randomized", world));
+        spawnService.findSafeLocation(world, destination ->
+                player.getScheduler().run(this, task -> {
+                    if (!player.isOnline() || !player.getWorld().equals(world)) return;
+                    if (destination == null) {
+                        player.sendMessage(message("no-safe-location", world));
+                        getLogger().warning("No safe random spawn found for " + player.getName() + " in world " + world.getName());
+                        return;
+                    }
+
+                    player.teleportAsync(destination).whenComplete((success, failure) ->
+                            player.getScheduler().run(this, completed -> {
+                                if (failure != null || !Boolean.TRUE.equals(success)) {
+                                    if (failure != null) {
+                                        getLogger().warning("Random spawn teleport failed for " + player.getName() + ": " + failure.getMessage());
+                                    }
+                                    return;
+                                }
+                                store.markVisited(player.getUniqueId(), world.getUID());
+                                player.sendMessage(message("randomized", world));
+                            }, () -> { }));
+                }, () -> { }));
+    }
+
+    private void sendCommandMessage(CommandSender sender, String message) {
+        if (sender instanceof Player player) {
+            player.getScheduler().run(this, task -> player.sendMessage(message), () -> { });
+        } else {
+            sender.sendMessage(message);
         }
     }
 
@@ -110,18 +125,18 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         }
 
         switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "reload" -> {
+            case "reload" -> getServer().getGlobalRegionScheduler().execute(this, () -> {
                 reloadConfig();
                 new WorldConfigValidator(this).validate();
-                sender.sendMessage(ChatColor.GREEN + "Stop Spawn Kills configuration reloaded.");
-            }
+                sendCommandMessage(sender, ChatColor.GREEN + "Stop Spawn Kills configuration reloaded.");
+            });
             case "info" -> {
                 if (!(sender instanceof Player player)) {
                     sender.sendMessage(ChatColor.RED + "Run this command in-game to inspect a world.");
                     return true;
                 }
                 World world = player.getWorld();
-                SpawnSettings settings = SpawnSettings.load(this, world.getName());
+                SpawnSettings settings = SpawnSettings.load(this, world);
                 sender.sendMessage(ChatColor.GOLD + "SSK settings for " + world.getName());
                 sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + isWorldEnabled(world));
                 sender.sendMessage(ChatColor.GRAY + "Shape: " + ChatColor.WHITE + settings.shape());
@@ -135,30 +150,36 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "Run this command in-game while standing in the target world.");
                     return true;
                 }
-                String path = "worlds." + player.getWorld().getName() + ".";
-                if (getConfig().getConfigurationSection(path) == null) {
-                    getConfig().set(path + "center.x", 0);
-                    getConfig().set(path + "center.z", 0);
-                    getConfig().set(path + "min-radius", 1000);
-                    getConfig().set(path + "max-radius", 10000);
-                    getConfig().set(path + "shape", "CIRCLE");
-                    getConfig().set(path + "randomize-yaw", true);
-                    getConfig().set(path + "min-distance-from-world-spawn", 0);
-                    getConfig().set(path + "safe-location.max-attempts", 120);
-                    getConfig().set(path + "safe-location.min-y", player.getWorld().getMinHeight());
-                    getConfig().set(path + "safe-location.max-y", player.getWorld().getMaxHeight() - 1);
-                    getConfig().set(path + "safe-location.avoid-water", true);
-                    getConfig().set(path + "safe-location.avoid-lava", true);
-                    getConfig().set(path + "safe-location.avoid-fire", true);
-                    getConfig().set(path + "safe-location.avoid-damaging-blocks", true);
-                    getConfig().set(path + "safe-location.avoid-leaves", false);
-                    getConfig().set(path + "safe-location.require-sky-access", false);
-                    getConfig().set(path + "safe-location.blocked-blocks", List.of());
-                    getConfig().set(path + "safe-location.blocked-biomes", List.of());
-                }
-                getConfig().set(path + "enabled", true);
-                saveConfig();
-                sender.sendMessage(ChatColor.GREEN + "Random first spawns enabled for world " + player.getWorld().getName() + ".");
+                World targetWorld = player.getWorld();
+                String worldName = targetWorld.getName();
+                int minHeight = targetWorld.getMinHeight();
+                int maxHeight = targetWorld.getMaxHeight();
+                getServer().getGlobalRegionScheduler().execute(this, () -> {
+                    String path = "worlds." + worldName + ".";
+                    if (getConfig().getConfigurationSection(path) == null) {
+                        getConfig().set(path + "center.x", 0);
+                        getConfig().set(path + "center.z", 0);
+                        getConfig().set(path + "min-radius", 1000);
+                        getConfig().set(path + "max-radius", 10000);
+                        getConfig().set(path + "shape", "CIRCLE");
+                        getConfig().set(path + "randomize-yaw", true);
+                        getConfig().set(path + "min-distance-from-world-spawn", 0);
+                        getConfig().set(path + "safe-location.max-attempts", 120);
+                        getConfig().set(path + "safe-location.min-y", minHeight);
+                        getConfig().set(path + "safe-location.max-y", maxHeight - 1);
+                        getConfig().set(path + "safe-location.avoid-water", true);
+                        getConfig().set(path + "safe-location.avoid-lava", true);
+                        getConfig().set(path + "safe-location.avoid-fire", true);
+                        getConfig().set(path + "safe-location.avoid-damaging-blocks", true);
+                        getConfig().set(path + "safe-location.avoid-leaves", false);
+                        getConfig().set(path + "safe-location.require-sky-access", false);
+                        getConfig().set(path + "safe-location.blocked-blocks", List.of());
+                        getConfig().set(path + "safe-location.blocked-biomes", List.of());
+                    }
+                    getConfig().set(path + "enabled", true);
+                    saveConfig();
+                    sendCommandMessage(sender, ChatColor.GREEN + "Random first spawns enabled for world " + worldName + ".");
+                });
             }
             case "test" -> {
                 Player target;
@@ -174,20 +195,30 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "Usage: /ssk test <player>");
                     return true;
                 }
-                if (!isWorldEnabled(target.getWorld())) {
-                    sender.sendMessage(ChatColor.RED + "Random spawning is not enabled in " + target.getWorld().getName() + ". Use /ssk setworld there first.");
-                    return true;
-                }
-                Location destination = spawnService.findSafeLocation(target.getWorld());
-                if (destination == null) {
-                    sender.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
-                    return true;
-                }
-                if (!target.teleport(destination)) {
-                    sender.sendMessage(ChatColor.RED + "The test teleport was cancelled by another plugin.");
-                    return true;
-                }
-                sender.sendMessage(ChatColor.GREEN + "Test spawn sent to " + target.getName() + ". First-entry history was not changed.");
+                target.getScheduler().run(this, task -> {
+                    if (!target.isOnline()) return;
+                    World targetWorld = target.getWorld();
+                    if (!isWorldEnabled(targetWorld)) {
+                        target.sendMessage(ChatColor.RED + "Random spawning is not enabled in " + targetWorld.getName() + ". Use /ssk setworld there first.");
+                        return;
+                    }
+                    spawnService.findSafeLocation(targetWorld, destination ->
+                            target.getScheduler().run(this, spawnTask -> {
+                                if (!target.isOnline() || !target.getWorld().equals(targetWorld)) return;
+                                if (destination == null) {
+                                    target.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
+                                    return;
+                                }
+                                target.teleportAsync(destination).whenComplete((success, failure) ->
+                                        target.getScheduler().run(this, completed -> {
+                                            if (failure != null || !Boolean.TRUE.equals(success)) {
+                                                target.sendMessage(ChatColor.RED + "The test teleport failed or was cancelled.");
+                                                return;
+                                            }
+                                            target.sendMessage(ChatColor.GREEN + "Test spawn completed. First-entry history was not changed.");
+                                        }, () -> { }));
+                            }, () -> { }));
+                }, () -> { });
             }
             case "reset" -> {
                 if (args.length < 2) {
@@ -199,17 +230,20 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "That player must be online to reset their history.");
                     return true;
                 }
-                World world = target.getWorld();
-                if (args.length >= 3) {
-                    World requested = getServer().getWorld(args[2]);
-                    if (requested == null) {
-                        sender.sendMessage(ChatColor.RED + "Unknown world: " + args[2]);
-                        return true;
-                    }
-                    world = requested;
-                }
-                store.resetVisited(target.getUniqueId(), world.getUID());
-                sender.sendMessage(ChatColor.GREEN + "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".");
+                String requestedWorldName = args.length >= 3 ? args[2] : null;
+                target.getScheduler().run(this, task -> {
+                    String worldName = requestedWorldName == null ? target.getWorld().getName() : requestedWorldName;
+                    getServer().getGlobalRegionScheduler().execute(this, () -> {
+                        World world = getServer().getWorld(worldName);
+                        if (world == null) {
+                            sendCommandMessage(sender, ChatColor.RED + "Unknown world: " + worldName);
+                            return;
+                        }
+                        store.resetVisited(target.getUniqueId(), world.getUID());
+                        String result = "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".";
+                        sendCommandMessage(sender, ChatColor.GREEN + result);
+                    });
+                }, () -> { });
             }
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ssk for help.");
         }

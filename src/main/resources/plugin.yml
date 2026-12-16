@@ -4,6 +4,7 @@ main: xyz.duckycash.ssk.SSKPlugin
 description: Highly configurable per-world random first-spawn protection.
 author: DuckyCashy
 api-version: '26.4'
+folia-supported: true
 website: https://github.com/DuckyCashy/Stop-Spawn-kills
 commands:
   ssk:
