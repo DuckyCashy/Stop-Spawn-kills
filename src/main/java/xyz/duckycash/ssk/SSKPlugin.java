@@ -136,7 +136,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     return true;
                 }
                 World world = player.getWorld();
-                SpawnSettings settings = SpawnSettings.load(this, world.getName());
+                SpawnSettings settings = SpawnSettings.load(this, world);
                 sender.sendMessage(ChatColor.GOLD + "SSK settings for " + world.getName());
                 sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + isWorldEnabled(world));
                 sender.sendMessage(ChatColor.GRAY + "Shape: " + ChatColor.WHITE + settings.shape());
