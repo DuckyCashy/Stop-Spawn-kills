@@ -30,6 +30,11 @@ final class PlayerWorldStore {
         save();
     }
 
+    void resetVisited(UUID playerId, UUID worldId) {
+        data.set("players." + playerId + "." + worldId, null);
+        save();
+    }
+
     void save() {
         try {
             data.save(file);
