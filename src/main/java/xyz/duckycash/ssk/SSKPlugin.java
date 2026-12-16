@@ -30,6 +30,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         saveDefaultConfig();
         store = new PlayerWorldStore(new File(getDataFolder(), "player-data.yml"), getLogger());
         spawnService = new RandomSpawnService(this);
+        new WorldConfigValidator(this).validate();
         getServer().getPluginManager().registerEvents(this, this);
         Objects.requireNonNull(getCommand("ssk"), "Command 'ssk' is missing from plugin.yml").setExecutor(this);
         getCommand("ssk").setTabCompleter(this);
@@ -111,6 +112,7 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "reload" -> {
                 reloadConfig();
+                new WorldConfigValidator(this).validate();
                 sender.sendMessage(ChatColor.GREEN + "Stop Spawn Kills configuration reloaded.");
             }
             case "info" -> {
