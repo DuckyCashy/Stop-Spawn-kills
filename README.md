@@ -2,7 +2,7 @@
 
 # Stop Spawn Kills
 
-**A configurable, per-world randomized first-spawn plugin for Paper.**
+**Highly configurable, per-world randomized first-spawn protection for Paper.**
 
 [![Platform](https://img.shields.io/badge/platform-Paper-2ea44f)](https://papermc.io/)
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.4-blue)](https://papermc.io/)
@@ -10,17 +10,19 @@
 
 </div>
 
-Stop Spawn Kills (SSK) prevents predictable first-spawn locations by assigning players a random, safe surface location the first time they enter each configured world.
+Stop Spawn Kills (SSK) assigns players a configurable, random surface location the first time they enter each enabled world. It never globally replaces world spawn or overrides death respawns.
 
 ## Features
 
-- Random first spawn tracked independently for every world.
-- Circle or square spawn distributions with configurable minimum and maximum radii.
-- Safe surface checks for player space, liquids, fire, and common damaging blocks.
-- Explicit per-world allow-list: worlds not enabled are untouched.
-- Persistent player/world history using UUIDs, so world renames do not reset history.
-- Admin commands to reload, inspect, enable, and test random spawning.
-- Existing players are not moved again after their first successful random spawn in a world.
+- Independent first-entry history for every player and world.
+- Circle and square distributions with configurable center and radius.
+- Per-world search attempts, vertical limits, and spawn exclusion radius.
+- Configurable hazard, fluid, leaf, biome, and block filters.
+- Optional sky-access requirement and randomized player facing direction.
+- Configurable join/world-change processing delay.
+- Per-world message overrides.
+- Persistent UUID-based history and an admin reset command.
+- Explicit world allow-list keeps lobbies and hubs untouched by default.
 
 ## Requirements
 
@@ -29,54 +31,104 @@ Stop Spawn Kills (SSK) prevents predictable first-spawn locations by assigning p
 
 ## Installation
 
-1. Build with `gradle build`.
-2. Put `build/libs/StopSpawnKills-1.0.0.jar` in the server's `plugins` folder.
-3. Start the server once to generate `plugins/StopSpawnKills/config.yml`.
-4. Edit the `worlds` section to choose which worlds SSK should manage.
+1. Build using `gradle build`.
+2. Place `build/libs/StopSpawnKills-1.0.0.jar` in the server's `plugins` directory.
+3. Start the server once.
+4. Edit `plugins/StopSpawnKills/config.yml`.
 5. Restart or run `/ssk reload`.
 
 ## Configuration
 
-Only configured worlds are affected. The default enables random first spawns in a world named `world`; lobby and hub worlds remain untouched unless explicitly enabled.
+All options are per world unless noted otherwise. Worlds absent from `worlds` or set to `enabled: false` are ignored.
 
 ```yaml
 worlds:
   world:
     enabled: true
+    center:
+      x: 0
+      z: 0
+    shape: CIRCLE
     min-radius: 1000
     max-radius: 10000
-    shape: CIRCLE # CIRCLE or SQUARE
+    min-distance-from-world-spawn: 0
+    randomize-yaw: true
     safe-location:
-      max-attempts: 80
+      max-attempts: 120
+      min-y: -64
+      max-y: 320
       avoid-water: true
       avoid-lava: true
       avoid-fire: true
       avoid-damaging-blocks: true
+      avoid-leaves: false
+      require-sky-access: false
+      blocked-blocks: []
+      blocked-biomes: []
+
+teleport-delay-ticks: 2
+
+messages:
+  prefix: '&8[&6SSK&8] &r'
+  randomized: '&aYou have been placed at a random location.'
+  no-safe-location: '&cCould not find a safe spawn location.'
 ```
 
-`CIRCLE` chooses locations uniformly by area inside a circular ring around X=0, Z=0. `SQUARE` chooses X/Z within a square whose half-width is `max-radius`, while respecting the minimum radial distance.
+### Option reference
 
-To enable the current world in-game, run `/ssk setworld`. This adds it to the configuration with safe defaults.
+| Option | Description |
+| --- | --- |
+| `center.x / center.z` | Center of the random search area. |
+| `shape` | `CIRCLE` or `SQUARE`. |
+| `min-radius / max-radius` | Inner and outer search radius in blocks. |
+| `min-distance-from-world-spawn` | Reject candidates too close to the world's vanilla spawn. |
+| `randomize-yaw` | Randomize the direction the player faces. |
+| `safe-location.max-attempts` | Maximum candidates checked per spawn request. |
+| `safe-location.min-y / max-y` | Allowed surface height range. |
+| `avoid-water / avoid-lava / avoid-fire` | Reject these hazards in the floor/player space. |
+| `avoid-damaging-blocks` | Reject common damaging blocks. |
+| `avoid-leaves` | Reject leaf blocks around the spawn position. |
+| `require-sky-access` | Reject locations with a non-passable block above them. |
+| `blocked-blocks` | Additional Bukkit Material names to reject. |
+| `blocked-biomes` | Bukkit Biome names to reject. |
+| `teleport-delay-ticks` | Global delay before first-entry checks (1–200 ticks). |
+
+Circle sampling is uniform by area in an annulus. Square sampling uses `max-radius` as the half-width and still enforces `min-radius`.
+
+### Per-world messages
+
+Override either message for an individual world:
+
+```yaml
+worlds:
+  world:
+    messages:
+      randomized: '&aWelcome! Your protected starting point is ready.'
+      no-safe-location: '&cNo safe location was found in this world.'
+```
+
+Colors use the legacy `&` color codes.
 
 ## Commands
 
-| Command | Description | Permission |
-| --- | --- | --- |
-| `/ssk` | Show help | `ssk.admin` |
-| `/ssk reload` | Reload configuration | `ssk.admin` |
-| `/ssk info` | Show settings for your current world | `ssk.admin` |
-| `/ssk setworld` | Enable random first spawns in your current world | `ssk.admin` |
-| `/ssk test [player]` | Test a random location without changing first-entry history | `ssk.admin` |
+| Command | Description |
+| --- | --- |
+| `/ssk` | Show command help. |
+| `/ssk reload` | Reload configuration. |
+| `/ssk info` | Show settings for your current world. |
+| `/ssk setworld` | Add and enable the current world with safe defaults. |
+| `/ssk test [player]` | Teleport a player to a test location without changing history. |
+| `/ssk reset <player> [world]` | Reset first-entry history for an online player. |
 
-`ssk.admin` defaults to operators.
+All commands require `ssk.admin`, which defaults to operators.
 
 ## Compatibility
 
-SSK uses an explicit per-world allow-list. It does not replace the server's global spawn point, change respawn locations, or act in disabled worlds. First-entry checks are deferred by one server tick so other plugins can complete immediate join/world-change handling first. Leave the lobby world disabled and enable only the survival/resource worlds that should use random first spawns.
+Only explicitly enabled worlds are affected. Keep lobby, hub, minigame, and event worlds disabled. SSK does not change global spawn or death respawn behavior. First-entry checks are delayed to allow other plugins to finish immediate world-management teleports.
 
 ## Data
 
-Successful first entries are stored in `plugins/StopSpawnKills/player-data.yml`, keyed by player UUID and world UUID. Keep this file when updating the plugin.
+First-entry history is stored in `plugins/StopSpawnKills/player-data.yml`, keyed by player UUID and world UUID. Keep this file when updating the plugin.
 
 ## Links
 
