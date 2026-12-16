@@ -1,14 +1,14 @@
 name: StopSpawnKills
 version: '${version}'
 main: xyz.duckycash.ssk.SSKPlugin
-description: Prevent predictable first spawns with configurable per-world random spawning.
+description: Highly configurable per-world random first-spawn protection.
 author: DuckyCashy
 api-version: '26.4'
 website: https://github.com/DuckyCashy/Stop-Spawn-kills
 commands:
   ssk:
     description: Manage Stop Spawn Kills.
-    usage: /ssk <reload|info|test|setworld>
+    usage: /ssk <reload|info|test|setworld|reset>
     permission: ssk.admin
 permissions:
   ssk.admin:
