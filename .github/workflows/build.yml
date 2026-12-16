@@ -12,6 +12,10 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          # Fetch the branch ref instead of the event's commit object ID.
+          # This avoids checkout failures with the repository's current Git object IDs.
+          ref: main
       - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
