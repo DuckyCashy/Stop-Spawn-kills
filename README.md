@@ -133,7 +133,7 @@ Only explicitly enabled worlds are affected. Keep lobby, hub, minigame, and even
 | --- | --- | --- |
 | Paper | Supported | Install the SSK JAR in `plugins/`. |
 | Folia | Folia-aware scheduler and region access implementation | Install the same SSK JAR in `plugins/`. Test on your exact Folia build before production use. |
-| Purpur / Pufferfish and other Paper API forks | Expected to work where the matching Paper API is preserved | Install the same SSK JAR and check the fork's compatibility notes. |
+| Purpur / Pufferfish and other Paper API forks | Expected to work where the matching Paper API is preserved | Install the same SSK JAR and check the fork's compatibility notes. |\n| Spigot / Bukkit | Not supported | SSK uses Paper scheduler and teleport APIs. |
 | Velocity | Not a standalone target | Install SSK on the Paper/Folia backend server(s) behind Velocity. |
 
 ### Why Velocity needs a backend plugin
