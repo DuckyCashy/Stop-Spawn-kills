@@ -232,14 +232,17 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                 }
                 String requestedWorldName = args.length >= 3 ? args[2] : null;
                 target.getScheduler().run(this, task -> {
-                    World world = requestedWorldName == null ? target.getWorld() : getServer().getWorld(requestedWorldName);
-                    if (world == null) {
-                        sendCommandMessage(sender, ChatColor.RED + "Unknown world: " + requestedWorldName);
-                        return;
-                    }
-                    store.resetVisited(target.getUniqueId(), world.getUID());
-                    String result = "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".";
-                    sendCommandMessage(sender, ChatColor.GREEN + result);
+                    String worldName = requestedWorldName == null ? target.getWorld().getName() : requestedWorldName;
+                    getServer().getGlobalRegionScheduler().execute(this, () -> {
+                        World world = getServer().getWorld(worldName);
+                        if (world == null) {
+                            sendCommandMessage(sender, ChatColor.RED + "Unknown world: " + worldName);
+                            return;
+                        }
+                        store.resetVisited(target.getUniqueId(), world.getUID());
+                        String result = "Reset first-entry history for " + target.getName() + " in " + world.getName() + ".";
+                        sendCommandMessage(sender, ChatColor.GREEN + result);
+                    });
                 }, () -> { });
             }
             default -> sender.sendMessage(ChatColor.RED + "Unknown subcommand. Use /ssk for help.");
