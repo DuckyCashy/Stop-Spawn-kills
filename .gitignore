@@ -1,6 +1,26 @@
+# Gradle
 .gradle/
 build/
 out/
+
+# IDEs and editors
 .idea/
+.vscode/
 *.iml
+*.swp
+*.swo
+
+# Java and packaged output
+*.class
+*.jar
+hs_err_pid*
+
+# Runtime files
+run/
+logs/
+*.log
+
+# Operating systems
 .DS_Store
+Thumbs.db
+Desktop.ini
