@@ -182,29 +182,30 @@ public final class SSKPlugin extends JavaPlugin implements Listener, TabExecutor
                     sender.sendMessage(ChatColor.RED + "Usage: /ssk test <player>");
                     return true;
                 }
-                if (!isWorldEnabled(target.getWorld())) {
-                    sender.sendMessage(ChatColor.RED + "Random spawning is not enabled in " + target.getWorld().getName() + ". Use /ssk setworld there first.");
-                    return true;
-                }
-                World targetWorld = target.getWorld();
-                spawnService.findSafeLocation(targetWorld, destination ->
-                        target.getScheduler().run(this, task -> {
-                            if (!target.isOnline() || !target.getWorld().equals(targetWorld)) return;
-                            if (destination == null) {
-                                if (sender instanceof Player) sender.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
-                                else getLogger().warning("No safe location found for test spawn in " + targetWorld.getName());
-                                return;
-                            }
-                            target.teleportAsync(destination).whenComplete((success, failure) ->
-                                    target.getScheduler().run(this, completed -> {
-                                        if (failure != null || !Boolean.TRUE.equals(success)) {
-                                            target.sendMessage(ChatColor.RED + "The test teleport failed or was cancelled.");
-                                            return;
-                                        }
-                                        target.sendMessage(ChatColor.GREEN + "Test spawn completed. First-entry history was not changed.");
-                                        if (!(sender instanceof Player)) getLogger().info("Test spawn completed for " + target.getName() + ".");
-                                    }, () -> { }));
-                        }, () -> { }));
+                target.getScheduler().run(this, task -> {
+                    if (!target.isOnline()) return;
+                    World targetWorld = target.getWorld();
+                    if (!isWorldEnabled(targetWorld)) {
+                        target.sendMessage(ChatColor.RED + "Random spawning is not enabled in " + targetWorld.getName() + ". Use /ssk setworld there first.");
+                        return;
+                    }
+                    spawnService.findSafeLocation(targetWorld, destination ->
+                            target.getScheduler().run(this, spawnTask -> {
+                                if (!target.isOnline() || !target.getWorld().equals(targetWorld)) return;
+                                if (destination == null) {
+                                    target.sendMessage(ChatColor.RED + "No safe location found. Check the world border and radius settings.");
+                                    return;
+                                }
+                                target.teleportAsync(destination).whenComplete((success, failure) ->
+                                        target.getScheduler().run(this, completed -> {
+                                            if (failure != null || !Boolean.TRUE.equals(success)) {
+                                                target.sendMessage(ChatColor.RED + "The test teleport failed or was cancelled.");
+                                                return;
+                                            }
+                                            target.sendMessage(ChatColor.GREEN + "Test spawn completed. First-entry history was not changed.");
+                                        }, () -> { }));
+                            }, () -> { }));
+                }, () -> { });
             }
             case "reset" -> {
                 if (args.length < 2) {
